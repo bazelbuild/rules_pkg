@@ -70,8 +70,12 @@ filegroup(
 # Used by pkg_rpm in rpm.bzl.
 py_binary(
     name = "make_rpm",
-    srcs = ["make_rpm.py"],
+    srcs = [
+        "__init__.py",
+        "make_rpm.py",
+    ],
     imports = [".."],
+    legacy_create_init = 0,
     python_version = "PY3",
     srcs_version = "PY3",
     target_compatible_with = select({
@@ -84,7 +88,10 @@ py_binary(
 
 py_library(
     name = "make_rpm_lib",
-    srcs = ["make_rpm.py"],
+    srcs = [
+        "__init__.py",
+        "make_rpm.py",
+    ],
     imports = [".."],
     srcs_version = "PY3",
     visibility = [
@@ -100,14 +107,21 @@ py_library(
 
 py_binary(
     name = "filter_directory",
-    srcs = ["filter_directory.py"],
+    srcs = [
+        "__init__.py",
+        "filter_directory.py",
+    ],
+    legacy_create_init = 0,
     python_version = "PY3",
     visibility = ["//visibility:public"],
 )
 
 py_library(
     name = "filter_directory_lib",
-    srcs = ["filter_directory.py"],
+    srcs = [
+        "__init__.py",
+        "filter_directory.py",
+    ],
     srcs_version = "PY3",
     visibility = ["//visibility:public"],
 )
