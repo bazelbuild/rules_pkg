@@ -220,9 +220,15 @@ def _process_pkg_files(mapping_context, pkg_files_info, origin):
     for filename, src in pkg_files_info.dest_src_map.items():
         dest = filename.strip("/")
         _check_dest(mapping_context.content_map, dest, src, origin, mapping_context.allow_duplicates_with_different_content)
+        if hasattr(src, "is_symlink") and src.is_symlink:  # File.is_symlink is Bazel 8+
+            entry_type = ENTRY_IS_RAW_LINK
+        elif src.is_directory:
+            entry_type = ENTRY_IS_TREE
+        else:
+            entry_type = ENTRY_IS_FILE
         mapping_context.content_map[dest] = _DestFile(
             src = src,
-            entry_type = ENTRY_IS_TREE if src.is_directory else ENTRY_IS_FILE,
+            entry_type = entry_type,
             mode = attrs[0],
             user = attrs[1],
             group = attrs[2],
