@@ -602,6 +602,8 @@ def _pkg_rpm_impl(ctx):
         )
     if not ctx.attr.autoreqprov:
         preamble_pieces.append("AutoReqProv: no")
+    if ctx.attr.prefixes:
+        preamble_pieces.extend(["Prefix: " + p for p in ctx.attr.prefixes])
 
     # TODO: BuildArch is usually not hardcoded in spec files, unless the package
     # is indeed restricted to a particular CPU architecture, or is actually
@@ -1219,6 +1221,15 @@ pkg_rpm_impl = rule(
             See also: https://rpm-software-management.github.io/rpm/manual/dependency_generators.html
             """,
             default = True,
+        ),
+        "prefixes": attr.string_list(
+            doc = """List of path prefixes under which the package can be relocated.
+
+            Corresponds to the "Prefix" preamble tag. All packaged files must
+            be under one of these prefixes.
+
+            See also: https://rpm-software-management.github.io/rpm/manual/spec.html
+            """,
         ),
         "requires_contextual": attr.string_list_dict(
             doc = """Contextualized requirement specifications

@@ -192,6 +192,7 @@ pkg_rpm(
     posttrans_scriptlet = _POSTTRANS_SCRIPTLET,
     postun_scriptlet = _POSTUN_SCRIPTLET,
     pre_scriptlet = _PRE_SCRIPTLET,
+    prefixes = ["/"],
     preun_scriptlet = _PREUN_SCRIPTLET,
     provides = ["test"],
     release = _RELEASE,
