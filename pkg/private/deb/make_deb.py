@@ -18,6 +18,7 @@ from enum import Enum
 import gzip
 import hashlib
 import io
+import lzma
 import os
 import sys
 import tarfile
@@ -163,8 +164,9 @@ def MakeDebianControlField(name: str, value: str, multiline:Multiline=Multiline.
   return result
 
 
-def CreateDebControl(extrafiles=None, extra_control_content=None, **kwargs):
-  """Create the control.tar.gz file."""
+def CreateDebControl(extrafiles=None, extra_control_content=None,
+                     compression='gzip', **kwargs):
+  """Create the compressed control.tar file."""
   # create the control file
   controlfile = u''
   for values in DEBIAN_FIELDS:
@@ -178,9 +180,13 @@ def CreateDebControl(extrafiles=None, extra_control_content=None, **kwargs):
     controlfile += extra_control_content
   # Create the control.tar file
   tar = io.BytesIO()
-  with gzip.GzipFile('control.tar.gz', mode='w', fileobj=tar, mtime=0) as gz:
-    with tarfile.open('control.tar.gz', mode='w', fileobj=gz,
-                      format=tarfile.GNU_FORMAT) as f:
+  if compression == 'xz':
+    compressor = lzma.LZMAFile(tar, mode='w', format=lzma.FORMAT_XZ)
+  else:
+    compressor = gzip.GzipFile('control.tar.gz', mode='w', fileobj=tar,
+                               mtime=0)
+  with compressor as z:
+    with tarfile.open(mode='w', fileobj=z, format=tarfile.GNU_FORMAT) as f:
       tarinfo = tarfile.TarInfo('./control')
       control_file_data = controlfile.encode('utf-8')
       tarinfo.size = len(control_file_data)
@@ -213,6 +219,7 @@ def CreateDeb(output,
               conffiles=None,
               changelog=None,
               extra_control_content=None,
+              control_compression='gzip',
               **kwargs):
   """Create a full debian package."""
   extrafiles = OrderedDict()
@@ -236,13 +243,15 @@ def CreateDeb(output,
     extrafiles['conffiles'] = ('\n'.join(conffiles) + '\n', 0o644)
   if changelog:
     extrafiles['changelog'] = (changelog, 0o644)
-  control = CreateDebControl(extrafiles=extrafiles, extra_control_content=extra_control_content, **kwargs)
+  control = CreateDebControl(extrafiles=extrafiles, extra_control_content=extra_control_content,
+                             compression=control_compression, **kwargs)
+  control_ext = 'xz' if control_compression == 'xz' else 'gz'
 
   # Write the final AR archive (the deb package)
   with open(output, 'wb') as f:
     f.write(b'!<arch>\n')  # Magic AR header
     AddArFileEntry(f, 'debian-binary', b'2.0\n')
-    AddArFileEntry(f, 'control.tar.gz', control)
+    AddArFileEntry(f, 'control.tar.' + control_ext, control)
     # Tries to preserve the extension name
     ext = os.path.basename(data).split('.')[-2:]
     if len(ext) < 2:
@@ -398,6 +407,9 @@ def main():
       help=('File with extra control fields to append verbatim to the control '
             'file. This text is unparsed, so responsibility for correct syntax '
             'is up to the user.'))
+  parser.add_argument(
+      '--control_compression', choices=['gzip', 'xz'], default='gzip',
+      help='The compression of the control archive.')
   AddControlFlags(parser)
   options = parser.parse_args()
 
@@ -420,6 +432,7 @@ def main():
       conffiles=GetFlagValues(options.conffile),
       changelog=helpers.GetFlagValue(options.changelog, False),
       extra_control_content=extra_control_content,
+      control_compression=options.control_compression,
       package=options.package,
       version=helpers.GetFlagValue(options.version),
       description=helpers.GetFlagValue(options.description),
