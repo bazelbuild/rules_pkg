@@ -57,6 +57,33 @@ PackageSubRPMInfo = provider(
         "conflicts": "List of RPM capability expressions that conflict with this package",
         "obsoletes": "List of RPM capability expressions that this package obsoletes",
         "srcs": "Mapping groups to include in this RPM",
+        "contents": (
+            "Optional PackageFilegroupInfo supplied directly during analysis"
+        ),
+    },
+)
+
+PackageRPMContentsInfo = provider(
+    doc = """Analysis-computed contents and subpackages for a `pkg_rpm`.
+
+This lets an analysis rule partition mapping providers into RPMs without
+generating `BUILD` targets. Payload files referenced in mapping providers are
+automatically added to the RPM build action inputs. Existing `srcs` and
+`subrpms` can be used alongside this provider; when a single target in `srcs`
+provides both `PackageRPMContentsInfo` and lower-level mapping providers,
+`pkg_rpm` consumes `PackageRPMContentsInfo`.
+""",
+    fields = {
+        "main": "Optional PackageFilegroupInfo for the main RPM",
+        "subrpms": (
+            "Optional list of PackageSubRPMInfo values; contents may hold " +
+            "mappings directly"
+        ),
+        "requires": "Optional list of additional main RPM requirements",
+        "provides": "Optional list of additional main RPM capabilities",
+        "debuginfo": (
+            "Optional bool requesting debuginfo outputs for computed contents"
+        ),
     },
 )
 
@@ -195,6 +222,7 @@ def _make_rpm_filename(rpm_name, version, architecture, package_name = None, rel
 def _process_files(pfi, origin_label, grouping_label, file_base, rpm_ctx):
     for dest, src in pfi.dest_src_map.items():
         metadata = _package_contents_metadata(origin_label, grouping_label)
+        rpm_ctx.payload_files.append(src)
         abs_dest = _make_absolute_if_not_already_or_is_macro(dest)
         if src.is_directory:
             # Set aside TreeArtifact information for external processing
@@ -251,6 +279,32 @@ def _process_symlink(psi, origin_label, grouping_label, file_base, rpm_ctx):
         psi.attributes["mode"],
     ))
 
+def _process_filegroup(pfg_info, label, rpm_ctx):
+    for entry, origin in pfg_info.pkg_files:
+        _process_files(
+            entry,
+            origin,
+            label,
+            _make_filetags(entry.attributes),
+            rpm_ctx,
+        )
+    for entry, origin in pfg_info.pkg_dirs:
+        _process_dirs(
+            entry,
+            origin,
+            label,
+            _make_filetags(entry.attributes, "%dir"),
+            rpm_ctx,
+        )
+    for entry, origin in pfg_info.pkg_symlinks:
+        _process_symlink(
+            entry,
+            origin,
+            label,
+            _make_filetags(entry.attributes),
+            rpm_ctx,
+        )
+
 def _process_dep(dep, rpm_ctx):
     # NOTE: This does not detect cases where directories are not named
     # consistently.  For example, all of these may collide in reality, but
@@ -296,121 +350,132 @@ def _process_dep(dep, rpm_ctx):
         )
 
     if PackageFilegroupInfo in dep:
-        pfg_info = dep[PackageFilegroupInfo]
-        for entry, origin in pfg_info.pkg_files:
-            file_base = _make_filetags(entry.attributes)
-            _process_files(
-                entry,
-                origin,
-                dep.label,
-                file_base,
-                rpm_ctx,
-            )
-        for entry, origin in pfg_info.pkg_dirs:
-            file_base = _make_filetags(entry.attributes, "%dir")
-            _process_dirs(
-                entry,
-                origin,
-                dep.label,
-                file_base,
-                rpm_ctx,
-            )
+        _process_filegroup(
+            dep[PackageFilegroupInfo],
+            dep.label,
+            rpm_ctx,
+        )
 
-        for entry, origin in pfg_info.pkg_symlinks:
-            file_base = _make_filetags(entry.attributes)
-            _process_symlink(
-                entry,
-                origin,
-                dep.label,
-                file_base,
-                rpm_ctx,
-            )
-
-def _process_subrpm(ctx, rpm_name, rpm_info, rpm_ctx, effective_release = None):
+def _process_subrpm(
+        ctx,
+        rpm_name,
+        rpm_info,
+        rpm_ctx,
+        effective_release = None,
+        grouping_label = None):
     sub_rpm_ctx = struct(
         dest_check_map = {},
         install_script_pieces = [],
         packaged_directories = [],
+        payload_files = [],
         rpm_files_list = [],
     )
 
+    package_name = getattr(rpm_info, "package_name", "") or ""
+    summary = getattr(rpm_info, "summary", "") or ""
+    group = getattr(rpm_info, "group", "") or ""
+    architecture = getattr(rpm_info, "architecture", "") or ""
+    epoch = getattr(rpm_info, "epoch", "") or ""
+    version = getattr(rpm_info, "version", "") or ""
+    requires = getattr(rpm_info, "requires", None) or []
+    provides = getattr(rpm_info, "provides", None) or []
+    conflicts = getattr(rpm_info, "conflicts", None) or []
+    obsoletes = getattr(rpm_info, "obsoletes", None) or []
+    description = getattr(rpm_info, "description", "") or ""
+    post_scriptlet = getattr(rpm_info, "post_scriptlet", "") or ""
+    postun_scriptlet = getattr(rpm_info, "postun_scriptlet", "") or ""
+    sub_srcs = getattr(rpm_info, "srcs", None) or []
+    contents = getattr(rpm_info, "contents", None)
+
     rpm_lines = [
-        "%%package %s" % rpm_info.package_name,
-        "Summary: %s" % rpm_info.summary,
+        "%%package %s" % package_name,
+        "Summary: %s" % summary,
     ]
 
-    if rpm_info.group:
-        rpm_lines.append("Group: %s" % rpm_info.group)
+    if group:
+        rpm_lines.append("Group: %s" % group)
 
-    if rpm_info.architecture:
-        rpm_lines.append("BuildArch: %s" % rpm_info.architecture)
+    if architecture:
+        rpm_lines.append("BuildArch: %s" % architecture)
 
-    if rpm_info.epoch:
-        rpm_lines.append("Epoch: %s" % rpm_info.epoch)
+    if epoch:
+        rpm_lines.append("Epoch: %s" % epoch)
 
-    if rpm_info.version:
-        rpm_lines.append("Version: %s" % rpm_info.version)
+    if version:
+        rpm_lines.append("Version: %s" % version)
 
-    for r in rpm_info.requires:
+    for r in requires:
         rpm_lines.append("Requires: %s" % r)
 
-    for p in rpm_info.provides:
+    for p in provides:
         rpm_lines.append("Provides: %s" % p)
 
-    for c in rpm_info.conflicts:
+    for c in conflicts:
         rpm_lines.append("Conflicts: %s" % c)
 
-    for o in rpm_info.obsoletes:
+    for o in obsoletes:
         rpm_lines.append("Obsoletes: %s" % o)
 
     rpm_lines += [
         "",
-        "%%description %s" % rpm_info.package_name,
-        rpm_info.description,
+        "%%description %s" % package_name,
+        description,
     ]
 
-    if rpm_info.post_scriptlet:
+    if post_scriptlet:
         rpm_lines += [
             "",
-            "%%post %s" % rpm_info.package_name,
-            rpm_info.post_scriptlet,
+            "%%post %s" % package_name,
+            post_scriptlet,
         ]
 
-    if rpm_info.postun_scriptlet:
+    if postun_scriptlet:
         rpm_lines += [
             "",
-            "%%postun %s" % rpm_info.package_name,
-            rpm_info.postun_scriptlet,
+            "%%postun %s" % package_name,
+            postun_scriptlet,
         ]
 
-    if rpm_info.srcs:
-        rpm_lines += [
-            "",
-            "%%files %s" % rpm_info.package_name,
-        ]
+    rpm_lines += [
+        "",
+        "%%files %s" % package_name,
+    ]
 
-        for dep in rpm_info.srcs:
-            _process_dep(dep, sub_rpm_ctx)
+    for dep in sub_srcs:
+        if PackageRPMContentsInfo in dep:
+            fail(
+                "PackageRPMContentsInfo is not supported in subrpm " +
+                "srcs: " + str(dep.label),
+            )
+        _process_dep(dep, sub_rpm_ctx)
 
-        # rpmbuild will be unhappy if we have no files so we stick
-        # default file mode in for that scenario
-        rpm_lines.append(DEFAULT_FILE_MODE)
-        rpm_lines += sub_rpm_ctx.rpm_files_list
+    if contents != None:
+        _process_filegroup(
+            contents,
+            grouping_label if grouping_label != None else package_name,
+            sub_rpm_ctx,
+        )
 
-        rpm_lines.append("")
+    # rpmbuild will be unhappy if we have no files so we stick
+    # default file mode in for that scenario
+    rpm_lines.append(DEFAULT_FILE_MODE)
+    rpm_lines += sub_rpm_ctx.rpm_files_list
+
+    rpm_lines.append("")
 
     rpm_ctx.install_script_pieces.extend(sub_rpm_ctx.install_script_pieces)
     rpm_ctx.packaged_directories.extend(sub_rpm_ctx.packaged_directories)
+    rpm_ctx.payload_files.extend(sub_rpm_ctx.payload_files)
 
     package_file_name = _make_rpm_filename(
         rpm_name = rpm_name,
-        version = rpm_info.version or ctx.attr.version,
-        architecture = rpm_info.architecture or ctx.attr.architecture,
-        package_name = rpm_info.package_name,
+        version = version or ctx.attr.version,
+        architecture = architecture or ctx.attr.architecture,
+        package_name = package_name,
         release = effective_release,
     )
 
-    default_file = ctx.actions.declare_file("{}-{}.rpm".format(rpm_name, rpm_info.package_name))
+    default_file = ctx.actions.declare_file("{}-{}.rpm".format(rpm_name, package_name))
 
     _, output_file, _ = setup_output_files(
         ctx,
@@ -420,7 +485,7 @@ def _process_subrpm(ctx, rpm_name, rpm_info, rpm_ctx, effective_release = None):
 
     rpm_ctx.output_rpm_files.append(output_file)
     rpm_ctx.make_rpm_args.append("--subrpm_out_file=%s:%s" % (
-        rpm_info.package_name,
+        package_name,
         output_file.path,
     ))
 
@@ -430,6 +495,35 @@ def _process_subrpm(ctx, rpm_name, rpm_info, rpm_ctx, effective_release = None):
 
 def _pkg_rpm_impl(ctx):
     """Implements the pkg_rpm rule."""
+
+    subrpm_entries = [(s[PackageSubRPMInfo], s.label) for s in ctx.attr.subrpms]
+    requires = list(ctx.attr.requires)
+    provides = list(ctx.attr.provides)
+    has_contents_provider = False
+    debuginfo = ctx.attr.debuginfo
+    for dep in ctx.attr.srcs:
+        if PackageRPMContentsInfo in dep:
+            has_contents_provider = True
+            contents = dep[PackageRPMContentsInfo]
+            for info in getattr(contents, "subrpms", None) or []:
+                subrpm_entries.append((info, dep.label))
+            requires.extend(getattr(contents, "requires", None) or [])
+            provides.extend(getattr(contents, "provides", None) or [])
+            debuginfo = debuginfo or bool(
+                getattr(contents, "debuginfo", False),
+            )
+    subrpm_names = {}
+    for info, _ in subrpm_entries:
+        subpkg_name = getattr(info, "package_name", "") or ""
+        if not subpkg_name.strip():
+            fail("RPM subpackage must specify a non-empty package_name")
+        if ":" in subpkg_name:
+            fail("RPM subpackage name must not contain ':': " + subpkg_name)
+        if subpkg_name in subrpm_names:
+            fail("Duplicate RPM subpackage: " + subpkg_name)
+        subrpm_names[subpkg_name] = True
+    if debuginfo and "debuginfo" in subrpm_names:
+        fail("RPM subpackage 'debuginfo' collides with generated debuginfo")
 
     rpm_ctx = struct(
         # Ensure that no destinations collide.  RPMs that fail this check may be
@@ -448,6 +542,9 @@ def _pkg_rpm_impl(ctx):
         # time, processing them needs to be delegated to a helper script.  This
         # is done via the _treeartifact_helper script used later on.
         packaged_directories = [],
+
+        # Payload files referenced by mapping providers
+        payload_files = [],
 
         # RPM files we expect to generate
         output_rpm_files = [],
@@ -487,7 +584,7 @@ def _pkg_rpm_impl(ctx):
 
         toolchain_data = toolchain.data
 
-        if ctx.attr.debuginfo:
+        if debuginfo:
             debuginfo_type = toolchain.debuginfo_type
             rpm_ctx.make_rpm_args.append("--debuginfo_type=%s" % debuginfo_type)
 
@@ -584,14 +681,22 @@ def _pkg_rpm_impl(ctx):
         preamble_pieces.append("License: " + ctx.attr.license)
     if ctx.attr.group:
         preamble_pieces.append("Group: " + ctx.attr.group)
-    if ctx.attr.provides:
-        preamble_pieces.extend(["Provides: " + p for p in ctx.attr.provides])
+    if provides:
+        if has_contents_provider:
+            ordered_provides = sorted(depset(provides).to_list())
+        else:
+            ordered_provides = provides
+        preamble_pieces.extend(["Provides: " + p for p in ordered_provides])
     if ctx.attr.conflicts:
         preamble_pieces.extend(["Conflicts: " + c for c in ctx.attr.conflicts])
     if ctx.attr.obsoletes:
         preamble_pieces.extend(["Obsoletes: " + o for o in ctx.attr.obsoletes])
-    if ctx.attr.requires:
-        preamble_pieces.extend(["Requires: " + r for r in ctx.attr.requires])
+    if requires:
+        if has_contents_provider:
+            ordered_requires = sorted(depset(requires).to_list())
+        else:
+            ordered_requires = requires
+        preamble_pieces.extend(["Requires: " + r for r in ordered_requires])
     if ctx.attr.requires_contextual:
         preamble_pieces.extend(
             [
@@ -613,7 +718,7 @@ def _pkg_rpm_impl(ctx):
     if ctx.attr.architecture:
         preamble_pieces.append("BuildArch: " + architecture)
 
-    if ctx.attr.debuginfo:
+    if debuginfo:
         # RedHat distros have redhat-rpm-config with %_enable_debug_packages macro; others need explicit declaration
         preamble_pieces.append("%{{!?_enable_debug_packages:%debug_package}}")  # set %debug_package unless macro exists
 
@@ -728,9 +833,6 @@ def _pkg_rpm_impl(ctx):
     rpm_ctx.make_rpm_args.append("--spec_file=" + spec_file.path)
     files.append(spec_file)
 
-    # Add data files
-    files += ctx.files.srcs + ctx.files.subrpms
-
     _, output_file, _ = setup_output_files(
         ctx,
         package_file_name = package_file_name,
@@ -752,18 +854,28 @@ def _pkg_rpm_impl(ctx):
     # they aren't unnecessarily recreated.
 
     for dep in ctx.attr.srcs:
-        _process_dep(dep, rpm_ctx)
+        if PackageRPMContentsInfo in dep:
+            main_contents = getattr(dep[PackageRPMContentsInfo], "main", None)
+            if main_contents != None:
+                _process_filegroup(
+                    main_contents,
+                    dep.label,
+                    rpm_ctx,
+                )
+        else:
+            _process_dep(dep, rpm_ctx)
 
     #### subrpms
-    if ctx.attr.subrpms:
+    if subrpm_entries:
         subrpm_lines = []
-        for s in ctx.attr.subrpms:
+        for info, grouping_label in subrpm_entries:
             subrpm_lines.extend(_process_subrpm(
                 ctx,
                 rpm_name,
-                s[PackageSubRPMInfo],
+                info,
                 rpm_ctx,
                 effective_release = effective_release,
+                grouping_label = grouping_label,
             ))
 
         subrpm_file = ctx.actions.declare_file(
@@ -884,7 +996,11 @@ def _pkg_rpm_impl(ctx):
 
     rpm_ctx.make_rpm_args.extend(["--rpmbuild_arg=" + a for a in additional_rpmbuild_args])
 
-    for f in ctx.files.srcs + ctx.files.subrpms:
+    payload_files = depset(
+        ctx.files.srcs + ctx.files.subrpms + rpm_ctx.payload_files,
+    ).to_list()
+    files.extend(payload_files)
+    for f in payload_files:
         rpm_ctx.make_rpm_args.append(f.path)
 
     #### Call the generator script.
@@ -1111,15 +1227,17 @@ pkg_rpm_impl = rule(
             allow_single_file = True,
         ),
         "srcs": attr.label_list(
-            doc = """Mapping groups to include in this RPM.
+            doc = """Mapping groups or PackageRPMContentsInfo providers to include in this RPM.
 
-            These are typically brought into life as `pkg_filegroup`s.
+            These are typically brought into life as `pkg_filegroup`s or an
+            analysis rule returning `PackageRPMContentsInfo`.
             """,
             mandatory = True,
             providers = [
                 [PackageDirsInfo],
                 [PackageFilesInfo],
                 [PackageFilegroupInfo],
+                [PackageRPMContentsInfo],
                 [PackageSymlinkInfo],
             ],
         ),
