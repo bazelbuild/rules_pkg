@@ -45,6 +45,7 @@ ORDER = [
     ("pkg_sub_rpm", "//pkg:rpm_pfg.bzl"),
     ("pkg_rpm", "//pkg:rpm_pfg.bzl"),
     ("pkg_rpm_impl", "//pkg:rpm_pfg.bzl"),
+    ("PackageRPMContentsInfo", "//pkg:rpm_pfg.bzl"),
     ("pkg_tar", "//pkg/private/tar:tar.bzl"),
     ("pkg_tar_impl", "//pkg/private/tar:tar.bzl"),
     ("pkg_zip", "//pkg/private/zip:zip.bzl"),
