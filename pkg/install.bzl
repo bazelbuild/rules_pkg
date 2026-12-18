@@ -22,39 +22,34 @@ load("@rules_pkg_providers//:providers.bzl", "PackageDirsInfo", "PackageFilegrou
 load("@rules_python//python:defs.bzl", "py_binary")
 load("//pkg/private:pkg_files.bzl", "create_mapping_context_from_ctx", "process_src", "write_manifest")
 
+def _host_platform_transition_impl(settings, _attr):
+    return {"//command_line_option:platforms": [str(settings["//command_line_option:host_platform"])]}
+
+_host_platform_transition = transition(
+    implementation = _host_platform_transition_impl,
+    inputs = ["//command_line_option:host_platform"],
+    outputs = ["//command_line_option:platforms"],
+)
+
 def _pkg_install_script_impl(ctx):
     script_file = ctx.outputs.out
 
-    mapping_context = create_mapping_context_from_ctx(ctx, label = ctx.label, default_mode = "0644")
-    for src in ctx.attr.srcs:
-        process_src(
-            mapping_context,
-            src = src,
-            origin = src.label,
-        )
-
-    manifest_file = ctx.actions.declare_file(ctx.attr.name + "-install-manifest.json")
+    manifest_short_path = "/".join([p for p in [ctx.label.package, ctx.attr.name + "-install-manifest.json"] if p])
+    if ctx.label.repo_name:
+        manifest_short_path = "../{}/{}".format(ctx.label.repo_name, manifest_short_path)
 
     destdir = ctx.attr.destdir
     if ctx.attr.destdir_flag:
         if BuildSettingInfo in ctx.attr.destdir_flag:
             destdir = ctx.attr.destdir_flag[BuildSettingInfo].value
 
-    # Write out the manifest in terms of "short" paths, which are those expected
-    # when you make `bazel run`nable binaries).
-    #
-    # Note that these paths are different when used as tools run within a build.
-    # See also
-    # https://docs.bazel.build/versions/4.1.0/skylark/rules.html#tools-with-runfiles
-    write_manifest(ctx, manifest_file, mapping_context.content_map, use_short_path = True)
-
-    # Get the label of the actual py_binary used to run this script.
+    # Get the label of the pkg_install target this script belongs to.
     #
     # This is super brittle, but I don't know how to otherwise get this
     # information without creating a circular dependency given the current state
     # of rules_python.
 
-    # The name of the binary is the name of this target, minus
+    # The name of the target is the name of this target, minus
     # "_install_script".
     label_str = str(ctx.label)[:-len("_install_script")]
 
@@ -62,7 +57,7 @@ def _pkg_install_script_impl(ctx):
         template = ctx.file._script_template,
         output = script_file,
         substitutions = {
-            "{MANIFEST_INCLUSION}": manifest_file.short_path,
+            "{MANIFEST_INCLUSION}": manifest_short_path,
             # This is used to extend the manifest paths when the script is run
             # inside a build.
             "{WORKSPACE_NAME}": ctx.workspace_name,
@@ -73,18 +68,9 @@ def _pkg_install_script_impl(ctx):
         is_executable = True,
     )
 
-    my_runfiles = ctx.runfiles(
-        files = [manifest_file],
-        transitive_files = depset(
-            direct = mapping_context.file_deps_direct,
-            transitive = mapping_context.file_deps_transitive,
-        ),
-    )
-
     return [
         DefaultInfo(
             files = depset([script_file]),
-            runfiles = my_runfiles,
             executable = script_file,
         ),
     ]
@@ -93,21 +79,10 @@ _pkg_install_script = rule(
     doc = """Create an executable package installation script.
 
     The outputs of this rule are a single python script intended to be used as
-    an input to a `py_binary` target.  All files necessary to run the script are
-    included as runfiles.
+    an input to a `py_binary` target.
     """,
     implementation = _pkg_install_script_impl,
     attrs = {
-        "srcs": attr.label_list(
-            mandatory = True,
-            providers = [
-                [PackageFilegroupInfo],
-                [PackageFilesInfo],
-                [PackageDirsInfo],
-                [PackageSymlinkInfo],
-            ],
-            doc = "Source mapping/grouping targets",
-        ),
         "out": attr.output(
             mandatory = True,
             doc = "Output path for the generated installer script. Must end in '.py'.",
@@ -125,11 +100,104 @@ _pkg_install_script = rule(
     executable = True,
 )
 
+def _pkg_install_impl(ctx):
+    installer = ctx.executable.installer
+    executable_name = ctx.label.name
+    if installer.extension:
+        executable_name += "." + installer.extension
+    executable = ctx.actions.declare_file(executable_name)
+    ctx.actions.symlink(output = executable, target_file = installer, is_executable = True)
+    outputs = [executable]
+
+    if installer.extension:
+        installer_stem = installer.basename[:-len(installer.extension) - 1]
+        for f in ctx.attr.installer[0][DefaultInfo].files.to_list():
+            if f.dirname != installer.dirname:
+                continue
+            if f.basename == installer_stem:
+                sibling_name = ctx.label.name
+            elif f.basename == installer_stem + ".zip":
+                sibling_name = ctx.label.name + ".zip"
+            else:
+                continue
+            sibling = ctx.actions.declare_file(sibling_name)
+            ctx.actions.symlink(output = sibling, target_file = f)
+            outputs.append(sibling)
+
+    mapping_context = create_mapping_context_from_ctx(ctx, label = ctx.label, default_mode = "0644")
+    for src in ctx.attr.srcs:
+        process_src(
+            mapping_context,
+            src = src,
+            origin = src.label,
+        )
+
+    manifest_file = ctx.actions.declare_file(ctx.attr.name + "_install_script-install-manifest.json")
+
+    # Write out the manifest in terms of "short" paths, which are those expected
+    # when you make `bazel run`nable binaries).
+    #
+    # Note that these paths are different when used as tools run within a build.
+    # See also
+    # https://docs.bazel.build/versions/4.1.0/skylark/rules.html#tools-with-runfiles
+    write_manifest(ctx, manifest_file, mapping_context.content_map, use_short_path = True)
+
+    my_runfiles = ctx.runfiles(
+        files = [manifest_file] + outputs,
+        transitive_files = depset(
+            direct = mapping_context.file_deps_direct,
+            transitive = mapping_context.file_deps_transitive,
+        ),
+    ).merge(ctx.attr.installer[0][DefaultInfo].default_runfiles)
+
+    return [
+        DefaultInfo(
+            files = depset(outputs),
+            runfiles = my_runfiles,
+            executable = executable,
+        ),
+    ]
+
+_pkg_install = rule(
+    doc = """Create an executable package installation script.
+
+    The manifest and the files to install are built for the target platform,
+    while the installer that copies them is built for the host platform, the
+    one running `bazel run`.
+    """,
+    implementation = _pkg_install_impl,
+    attrs = {
+        "srcs": attr.label_list(
+            mandatory = True,
+            providers = [
+                [PackageFilegroupInfo],
+                [PackageFilesInfo],
+                [PackageDirsInfo],
+                [PackageSymlinkInfo],
+            ],
+            doc = "Source mapping/grouping targets",
+        ),
+        "installer": attr.label(
+            cfg = _host_platform_transition,
+            executable = True,
+            mandatory = True,
+        ),
+        "_allowlist_function_transition": attr.label(
+            default = "@bazel_tools//tools/allowlists/function_transition_allowlist",
+        ),
+    },
+    executable = True,
+)
+
 def pkg_install(name, srcs, destdir = None, destdir_flag = None, **kwargs):
     """Create an installer script from pkg_filegroups and friends.
 
     This macro allows users to create `bazel run`nable installation scripts
     using the pkg_filegroup framework.
+
+    The files to install are built for the target platform, while the script
+    that installs them is built for the host platform, so the files of a
+    cross-compiled package can be installed locally.
 
     For example:
 
@@ -191,22 +259,34 @@ def pkg_install(name, srcs, destdir = None, destdir_flag = None, **kwargs):
     if destdir and destdir_flag:
         fail("You may only set on of destdir or destdir_flag")
 
+    helper_kwargs = {
+        "tags": (kwargs.get("tags") or []) + ["manual"],
+        "testonly": kwargs.get("testonly"),
+        "visibility": ["//visibility:private"],
+    }
+
     _pkg_install_script(
         name = name + "_install_script",
         out = name + "_install_script.py",
-        srcs = srcs,
         destdir = destdir,
         destdir_flag = destdir_flag,
-        **kwargs
+        **helper_kwargs
     )
 
     py_binary(
-        name = name,
+        name = name + "_installer",
         srcs = [":" + name + "_install_script"],
         main = name + "_install_script.py",
         deps = [Label("//pkg/private:manifest"), Label("@rules_python//python/runfiles")],
         legacy_create_init = 0,
         srcs_version = "PY3",
         python_version = "PY3",
+        **helper_kwargs
+    )
+
+    _pkg_install(
+        name = name,
+        srcs = srcs,
+        installer = ":" + name + "_installer",
         **kwargs
     )
