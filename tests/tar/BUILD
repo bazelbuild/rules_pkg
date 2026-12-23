@@ -692,6 +692,40 @@ verify_archive_test(
     },
 )
 
+pkg_files(
+    name = "raw_symlinks_pkg_files",
+    srcs = [":raw_symlinks"],
+    include_runfiles = True,
+    prefix = "mapped",
+    tags = ["REQUIRES_BAZEL_8"],
+)
+
+pkg_tar(
+    name = "raw_symlinks_pkg_files_tar",
+    srcs = [":raw_symlinks_pkg_files"],
+    tags = ["REQUIRES_BAZEL_8"],
+)
+
+verify_archive_test(
+    name = "raw_symlinks_pkg_files_test",
+    tags = [
+        "REQUIRES_BAZEL_8",
+        "no_windows",
+    ],
+    target = ":raw_symlinks_pkg_files_tar",
+    # This test checks using relative symlinks, but Bazel always writes absolute
+    # symlinks on windows.
+    # See https://github.com/bazelbuild/bazel/issues/14224
+    target_compatible_with = select({
+        "@platforms//os:windows": ["@platforms//:incompatible"],
+        "//conditions:default": [],
+    }),
+    verify_links = {
+        "mapped/raw_symlinks_link1": "link1",
+        "mapped/raw_symlinks_link1.runfiles/_main/tests/tar/raw_symlinks_runfile_link": "../runfile_link",
+    },
+)
+
 link_tree(
     name = "node_modules",
     links = {
