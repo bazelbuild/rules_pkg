@@ -23,6 +23,14 @@ def http_archive(**kwargs):
 def rules_pkg_dependencies():
     """Bring in the dependencies for this module while in legacy WORKSPACE mode."""
     http_archive(
+        name = "rules_pkg_providers",
+        urls = [
+            "https://github.com/bazelbuild/rules_pkg/releases/download/rules_pkg_providers-0.0.1/rules_pkg_providers-0.0.1.tgz",
+        ],
+        sha256 = "e843873d34cfc54288549536dbbf1611cd4f5b3aa717f7f853ac95db44116916",
+    )
+
+    http_archive(
         name = "bazel_skylib",
         sha256 = "bc283cdfcd526a52c3201279cda4bc298652efa898b10b4db0837dc51652756f",
         urls = [
