@@ -16,6 +16,9 @@ attributes only defined in the "Legacy" documentation. You may have to
 consult more than one place to get a complete picture.
 
 *   [Latest Snapshot at head](latest.md)
+*   [Version 2.0.0](2.0.0/reference.md)
+*   [Version 1.4.0](1.4.0/reference.md)
+*   [Version 1.2.0](1.2.0/reference.md)
 *   [Version 1.1.0](1.1.0/reference.md)
 *   [Version 1.0.1](1.0.1/reference.md)
 *   [Version 0.10.0](0.10.0/reference.md)
