@@ -76,7 +76,6 @@ print_rel_notes(
     outs = ["relnotes.txt"],
     changelog = ":changelog",
     deps_method = "rules_pkg_dependencies",
-    mirror_host = "mirror.bazel.build",
     org = "bazelbuild",
     repo = "rules_pkg",
     version = version,
@@ -152,6 +151,6 @@ print_rel_notes(
     artifact_name = "rules_pkg_providers-%s.tgz" % providers_version,
     org = "bazelbuild",
     release_name = "rules_pkg_providers-%s" % providers_version,
-    repo = "rules_pkg",
+    repo = "rules_pkg_providers",
     version = providers_version,
 )
