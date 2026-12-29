@@ -112,6 +112,16 @@ pkg_deb(
     version = "1.0.0",
 )
 
+pkg_deb(
+    name = "test_deb_control_xz",
+    control_compression = "xz",
+    data = ":tar_input",
+    description = "control_compression test package",
+    maintainer = "someone@somewhere.com",
+    package = "fizzbuzz-control-xz",
+    version = "1.0.0",
+)
+
 py_test(
     name = "pkg_deb_test",
     size = "medium",
@@ -121,6 +131,7 @@ py_test(
     data = [
         # The target includes both the .deb and .changes files in DefaultInfo
         ":test_deb",
+        ":test_deb_control_xz",
         ":test_deb_installed_size_file",
     ],
     imports = ["../.."],

@@ -33,12 +33,14 @@ class DebInspect(object):
     self.deb_version = None
     self.data = None
     self.control = None
+    self.control_name = None
     with archive.SimpleArReader(deb_file) as f:
       info = f.next()
       while info:
         if info.filename == 'debian-binary':
           self.deb_version = info.data
-        elif info.filename == 'control.tar.gz':
+        elif info.filename in ('control.tar.gz', 'control.tar.xz'):
+          self.control_name = info.filename
           self.control = info.data
         elif info.filename == 'data.tar.gz':
           self.data = info.data
@@ -49,7 +51,7 @@ class DebInspect(object):
   def get_deb_ctl_file(self, file_name):
     """Extract a control file."""
 
-    with tarfile.open(mode='r:gz', fileobj=BytesIO(self.control)) as f:
+    with tarfile.open(mode='r:*', fileobj=BytesIO(self.control)) as f:
       for info in f:
         if info.name == './' + file_name:
           return codecs.decode(f.extractfile(info).read(), 'utf-8')
@@ -68,6 +70,8 @@ class PkgDebTest(unittest.TestCase):
     self.installed_size_file_deb_path = self.runfiles.Rlocation(
         'rules_pkg/tests/deb/fizzbuzz-installed-size-file_1.0.0_all.deb')
     self.installed_size_file_deb_file = DebInspect(self.installed_size_file_deb_path)
+    self.control_xz_deb_file = DebInspect(self.runfiles.Rlocation(
+        'rules_pkg/tests/deb/fizzbuzz-control-xz_1.0.0_all.deb'))
 
   def assert_control_content(self, expected, match_order=False):
     self.assert_tar_stream_content(
@@ -202,6 +206,13 @@ class PkgDebTest(unittest.TestCase):
     control = self.installed_size_file_deb_file.get_deb_ctl_file('control')
     if control.find('Installed-Size: 5678') < 0:
       self.fail('Missing control field: <Installed-Size: 5678> in <%s>' % control)
+
+  def test_control_compression_xz(self):
+    self.assertEqual(self.deb_file.control_name, 'control.tar.gz')
+    self.assertEqual(self.control_xz_deb_file.control_name, 'control.tar.xz')
+    self.assertEqual(self.control_xz_deb_file.control[:6], b'\xfd7zXZ\x00')
+    control = self.control_xz_deb_file.get_deb_ctl_file('control')
+    self.assertIn('Package: fizzbuzz-control-xz', control)
 
   def test_control_files(self):
     expected = [

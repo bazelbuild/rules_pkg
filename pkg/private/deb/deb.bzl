@@ -157,6 +157,7 @@ def _pkg_deb_impl(ctx):
         args.add("--license", substitute_package_variables(ctx, ctx.attr.license))
     if ctx.attr.vendor:
         args.add("--vendor", substitute_package_variables(ctx, ctx.attr.vendor))
+    args.add("--control_compression", ctx.attr.control_compression)
 
     args.add("--distribution", substitute_package_variables(ctx, ctx.attr.distribution))
     args.add("--urgency", substitute_package_variables(ctx, ctx.attr.urgency))
@@ -243,6 +244,11 @@ pkg_deb = rule(
             doc = """A tar file that contains the data for the debian package.""",
             mandatory = True,
             allow_single_file = _tar_filetype,
+        ),
+        "control_compression": attr.string(
+            doc = """The compression of the control archive, `gzip` (`control.tar.gz`) or `xz` (`control.tar.xz`).""",
+            default = "gzip",
+            values = ["gzip", "xz"],
         ),
         "package": attr.string(
             doc = "The name of the package",
