@@ -92,13 +92,13 @@ Rule for creating Debian packages.
 <pre>
 load("@rules_pkg//pkg/private/deb:deb.bzl", "pkg_deb")
 
-pkg_deb(<a href="#pkg_deb-name">name</a>, <a href="#pkg_deb-data">data</a>, <a href="#pkg_deb-out">out</a>, <a href="#pkg_deb-architecture">architecture</a>, <a href="#pkg_deb-architecture_file">architecture_file</a>, <a href="#pkg_deb-breaks">breaks</a>, <a href="#pkg_deb-built_using">built_using</a>,
-             <a href="#pkg_deb-built_using_file">built_using_file</a>, <a href="#pkg_deb-changelog">changelog</a>, <a href="#pkg_deb-conffiles">conffiles</a>, <a href="#pkg_deb-conffiles_file">conffiles_file</a>, <a href="#pkg_deb-config">config</a>, <a href="#pkg_deb-conflicts">conflicts</a>, <a href="#pkg_deb-depends">depends</a>,
-             <a href="#pkg_deb-depends_file">depends_file</a>, <a href="#pkg_deb-description">description</a>, <a href="#pkg_deb-description_file">description_file</a>, <a href="#pkg_deb-distribution">distribution</a>, <a href="#pkg_deb-enhances">enhances</a>, <a href="#pkg_deb-extra_control_file">extra_control_file</a>,
-             <a href="#pkg_deb-homepage">homepage</a>, <a href="#pkg_deb-installed_size">installed_size</a>, <a href="#pkg_deb-installed_size_file">installed_size_file</a>, <a href="#pkg_deb-license">license</a>, <a href="#pkg_deb-maintainer">maintainer</a>, <a href="#pkg_deb-md5sums">md5sums</a>, <a href="#pkg_deb-package">package</a>,
-             <a href="#pkg_deb-package_file_name">package_file_name</a>, <a href="#pkg_deb-package_variables">package_variables</a>, <a href="#pkg_deb-postinst">postinst</a>, <a href="#pkg_deb-postrm">postrm</a>, <a href="#pkg_deb-predepends">predepends</a>, <a href="#pkg_deb-preinst">preinst</a>, <a href="#pkg_deb-prerm">prerm</a>,
-             <a href="#pkg_deb-priority">priority</a>, <a href="#pkg_deb-provides">provides</a>, <a href="#pkg_deb-provides_file">provides_file</a>, <a href="#pkg_deb-recommends">recommends</a>, <a href="#pkg_deb-replaces">replaces</a>, <a href="#pkg_deb-replaces_file">replaces_file</a>, <a href="#pkg_deb-section">section</a>,
-             <a href="#pkg_deb-suggests">suggests</a>, <a href="#pkg_deb-templates">templates</a>, <a href="#pkg_deb-triggers">triggers</a>, <a href="#pkg_deb-urgency">urgency</a>, <a href="#pkg_deb-vendor">vendor</a>, <a href="#pkg_deb-version">version</a>, <a href="#pkg_deb-version_file">version_file</a>)
+pkg_deb(<a href="#pkg_deb-name">name</a>, <a href="#pkg_deb-data">data</a>, <a href="#pkg_deb-out">out</a>, <a href="#pkg_deb-architecture">architecture</a>, <a href="#pkg_deb-architecture_file">architecture_file</a>, <a href="#pkg_deb-breaks">breaks</a>, <a href="#pkg_deb-built_using">built_using</a>, <a href="#pkg_deb-built_using_file">built_using_file</a>,
+        <a href="#pkg_deb-changelog">changelog</a>, <a href="#pkg_deb-conffiles">conffiles</a>, <a href="#pkg_deb-conffiles_file">conffiles_file</a>, <a href="#pkg_deb-config">config</a>, <a href="#pkg_deb-conflicts">conflicts</a>, <a href="#pkg_deb-depends">depends</a>, <a href="#pkg_deb-depends_file">depends_file</a>, <a href="#pkg_deb-description">description</a>,
+        <a href="#pkg_deb-description_file">description_file</a>, <a href="#pkg_deb-distribution">distribution</a>, <a href="#pkg_deb-enhances">enhances</a>, <a href="#pkg_deb-extra_control_file">extra_control_file</a>, <a href="#pkg_deb-homepage">homepage</a>, <a href="#pkg_deb-installed_size">installed_size</a>,
+        <a href="#pkg_deb-installed_size_file">installed_size_file</a>, <a href="#pkg_deb-license">license</a>, <a href="#pkg_deb-maintainer">maintainer</a>, <a href="#pkg_deb-md5sums">md5sums</a>, <a href="#pkg_deb-package">package</a>, <a href="#pkg_deb-package_file_name">package_file_name</a>,
+        <a href="#pkg_deb-package_variables">package_variables</a>, <a href="#pkg_deb-postinst">postinst</a>, <a href="#pkg_deb-postrm">postrm</a>, <a href="#pkg_deb-predepends">predepends</a>, <a href="#pkg_deb-preinst">preinst</a>, <a href="#pkg_deb-prerm">prerm</a>, <a href="#pkg_deb-priority">priority</a>, <a href="#pkg_deb-provides">provides</a>,
+        <a href="#pkg_deb-provides_file">provides_file</a>, <a href="#pkg_deb-recommends">recommends</a>, <a href="#pkg_deb-replaces">replaces</a>, <a href="#pkg_deb-replaces_file">replaces_file</a>, <a href="#pkg_deb-section">section</a>, <a href="#pkg_deb-suggests">suggests</a>, <a href="#pkg_deb-templates">templates</a>, <a href="#pkg_deb-triggers">triggers</a>,
+        <a href="#pkg_deb-urgency">urgency</a>, <a href="#pkg_deb-vendor">vendor</a>, <a href="#pkg_deb-version">version</a>, <a href="#pkg_deb-version_file">version_file</a>)
 </pre>
 
 Create a Debian package.
@@ -119,7 +119,7 @@ include both. If you need downstream rule to specifically depend on only the .de
 | :------------- | :------------- | :------------- | :------------- | :------------- |
 | <a id="pkg_deb-name"></a>name |  A unique name for this target.   | <a href="https://bazel.build/concepts/labels#target-names">Name</a> | required |  |
 | <a id="pkg_deb-data"></a>data |  A tar file that contains the data for the debian package.   | <a href="https://bazel.build/concepts/labels">Label</a> | required |  |
-| <a id="pkg_deb-out"></a>out |  See [Common Attributes](#out)   | <a href="https://bazel.build/concepts/labels">Label</a> | required |  |
+| <a id="pkg_deb-out"></a>out |  See [Common Attributes](#out)   | <a href="https://bazel.build/concepts/labels">Label</a> | optional |  `None`  |
 | <a id="pkg_deb-architecture"></a>architecture |  Package architecture. Must not be used with architecture_file.   | String | optional |  `"all"`  |
 | <a id="pkg_deb-architecture_file"></a>architecture_file |  File that contains the package architecture. Must not be used with architecture.   | <a href="https://bazel.build/concepts/labels">Label</a> | optional |  `None`  |
 | <a id="pkg_deb-breaks"></a>breaks |  See http://www.debian.org/doc/debian-policy/ch-relationships.html#s-binarydeps.   | List of strings | optional |  `[]`  |
@@ -166,6 +166,11 @@ include both. If you need downstream rule to specifically depend on only the .de
 | <a id="pkg_deb-version"></a>version |  Package version. Must not be used with `version_file`.   | String | optional |  `""`  |
 | <a id="pkg_deb-version_file"></a>version_file |  File that contains the package version. Must not be used with `version`.   | <a href="https://bazel.build/concepts/labels">Label</a> | optional |  `None`  |
 
+
+
+<!-- Generated with Stardoc: http://skydoc.bazel.build -->
+
+Rule for creating Debian packages.
 
 
 <!-- Generated with Stardoc: http://skydoc.bazel.build -->
@@ -296,7 +301,7 @@ include both. If you need downstream rule to specifically depend on only the .rp
 | Name  | Description | Type | Mandatory | Default |
 | :------------- | :------------- | :------------- | :------------- | :------------- |
 | <a id="pkg_rpm-name"></a>name |  A unique name for this target.   | <a href="https://bazel.build/concepts/labels#target-names">Name</a> | required |  |
-| <a id="pkg_rpm-srcs"></a>srcs |  Mapping groups to include in this RPM.<br><br>These are typically brought into life as `pkg_filegroup`s.   | <a href="https://bazel.build/concepts/labels">List of labels</a> | required |  |
+| <a id="pkg_rpm-srcs"></a>srcs |  Mapping groups or PackageRPMContentsInfo providers to include in this RPM.<br><br>These are typically brought into life as `pkg_filegroup`s or an analysis rule returning `PackageRPMContentsInfo`.   | <a href="https://bazel.build/concepts/labels">List of labels</a> | required |  |
 | <a id="pkg_rpm-data"></a>data |  Extra files that are needed by rpmbuild or find-debuginfo   | <a href="https://bazel.build/concepts/labels">List of labels</a> | optional |  `[]`  |
 | <a id="pkg_rpm-architecture"></a>architecture |  Package architecture.<br><br>This currently sets the `BuildArch` tag, which influences the output architecture of the package.<br><br>Typically, `BuildArch` only needs to be set when the package is known to be cross-platform (e.g. written in an interpreted language), or, less common, when it is known that the application is only valid for specific architectures.<br><br>When no attribute is provided, this will default to your host's architecture.  This is usually what you want.   | String | optional |  `""`  |
 | <a id="pkg_rpm-autoreqprov"></a>autoreqprov |  Whether rpmbuild generates dependencies from the packaged files.<br><br>When False, sets the "AutoReqProv: no" preamble tag: rpmbuild does not scan the packaged files for dependencies, and the package only requires and provides what is declared explicitly.<br><br>See also: https://rpm-software-management.github.io/rpm/manual/dependency_generators.html   | Boolean | optional |  `True`  |
@@ -343,6 +348,51 @@ include both. If you need downstream rule to specifically depend on only the .rp
 | <a id="pkg_rpm-vendor"></a>vendor |  RPM "Vendor" tag; the organization distributing this package.   | String | optional |  `""`  |
 | <a id="pkg_rpm-version"></a>version |  RPM "Version" tag.<br><br>Exactly one of `version` or `version_file` must be provided.   | String | optional |  `""`  |
 | <a id="pkg_rpm-version_file"></a>version_file |  File containing RPM "Version" tag.   | <a href="https://bazel.build/concepts/labels">Label</a> | optional |  `None`  |
+
+
+
+<!-- Generated with Stardoc: http://skydoc.bazel.build -->
+
+Provides rules for creating RPM packages via pkg_filegroup and friends.
+
+pkg_rpm() depends on the existence of an rpmbuild toolchain. Many users will
+find to convenient to use the one provided with their system. To enable that
+toolchain add the following stanza to WORKSPACE:
+
+```
+# Find rpmbuild if it exists.
+load("@rules_pkg//toolchains/rpm:rpmbuild_configure.bzl", "find_system_rpmbuild")
+find_system_rpmbuild(name="rules_pkg_rpmbuild")
+```
+
+<a id="PackageRPMContentsInfo"></a>
+
+## PackageRPMContentsInfo
+
+<pre>
+load("@rules_pkg//pkg:rpm_pfg.bzl", "PackageRPMContentsInfo")
+
+PackageRPMContentsInfo(<a href="#PackageRPMContentsInfo-main">main</a>, <a href="#PackageRPMContentsInfo-subrpms">subrpms</a>, <a href="#PackageRPMContentsInfo-requires">requires</a>, <a href="#PackageRPMContentsInfo-provides">provides</a>, <a href="#PackageRPMContentsInfo-debuginfo">debuginfo</a>)
+</pre>
+
+Analysis-computed contents and subpackages for a `pkg_rpm`.
+
+This lets an analysis rule partition mapping providers into RPMs without
+generating `BUILD` targets. Payload files referenced in mapping providers are
+automatically added to the RPM build action inputs. Existing `srcs` and
+`subrpms` can be used alongside this provider; when a single target in `srcs`
+provides both `PackageRPMContentsInfo` and lower-level mapping providers,
+`pkg_rpm` consumes `PackageRPMContentsInfo`.
+
+**FIELDS**
+
+| Name  | Description |
+| :------------- | :------------- |
+| <a id="PackageRPMContentsInfo-main"></a>main |  Optional PackageFilegroupInfo for the main RPM    |
+| <a id="PackageRPMContentsInfo-subrpms"></a>subrpms |  Optional list of PackageSubRPMInfo values; contents may hold mappings directly    |
+| <a id="PackageRPMContentsInfo-requires"></a>requires |  Optional list of additional main RPM requirements    |
+| <a id="PackageRPMContentsInfo-provides"></a>provides |  Optional list of additional main RPM capabilities    |
+| <a id="PackageRPMContentsInfo-debuginfo"></a>debuginfo |  Optional bool requesting debuginfo outputs for computed contents    |
 
 
 
