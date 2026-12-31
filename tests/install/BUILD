@@ -17,6 +17,7 @@ load("@rules_python//python:defs.bzl", "py_test")
 load("//pkg:install.bzl", "pkg_install")
 load("//pkg:mappings.bzl", "pkg_attributes", "pkg_files", "pkg_mkdirs", "pkg_mklink")
 load("//tests/util:defs.bzl", "directory", "fake_artifact")
+load(":analysis_tests.bzl", "installer_built_for_host_test")
 
 package(default_applicable_licenses = ["//:license"])
 
@@ -131,4 +132,29 @@ pkg_install(
         ":artifact-in-owned-dir",
     ],
     destdir_flag = ":install_dir",
+)
+
+constraint_setting(name = "fake_os")
+
+constraint_value(
+    name = "no_python_os",
+    constraint_setting = ":fake_os",
+)
+
+platform(
+    name = "no_python_platform",
+    constraint_values = [":no_python_os"],
+)
+
+pkg_install(
+    name = "cross_platform_installer",
+    srcs = [
+        ":artifact-in-owned-dir",
+    ],
+    tags = ["manual"],
+)
+
+installer_built_for_host_test(
+    name = "installer_built_for_host_test",
+    target_under_test = ":cross_platform_installer",
 )

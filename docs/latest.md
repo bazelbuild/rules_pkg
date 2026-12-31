@@ -929,6 +929,10 @@ Create an installer script from pkg_filegroups and friends.
 This macro allows users to create `bazel run`nable installation scripts
 using the pkg_filegroup framework.
 
+The files to install are built for the target platform, while the script
+that installs them is built for the host platform, so the files of a
+cross-compiled package can be installed locally.
+
 For example:
 
 ```python
